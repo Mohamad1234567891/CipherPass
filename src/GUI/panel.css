@@ -1,0 +1,158 @@
+
+/* Main panel */
+.cipher-panel {
+    width: 460px;
+    max-width: 92vw;
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    box-sizing: border-box;
+
+    padding: 28px;
+    background: #172322 !important;
+    border: 1px solid #354846;
+    border-radius: 14px;
+    color: #e4eeee;
+    box-shadow: 0 15px 45px rgba(0, 0, 0, 0.35);
+}
+
+/* Header */
+.panel-header {
+    width: 100%;
+    align-items: center;
+    margin-bottom: 22px;
+}
+
+.panel-title {
+    font-size: 21px;
+    font-weight: 600;
+    color: #e4eeee;
+}
+
+.close-button {
+    color: #a6b9b5;
+}
+
+/* Forms */
+.panel-form {
+    gap: 18px;
+}
+
+/* Input fields */
+.panel-input {
+    color: #e4eeee;
+}
+
+.panel-input .q-field__control {
+    background: #243432;
+    border-radius: 8px;
+    min-height: 48px;
+}
+
+.panel-input .q-field__label {
+    color: #a6b9b5 !important;
+}
+
+.panel-input .q-field__native,
+.panel-input input {
+    color: #e4eeee !important;
+}
+
+.panel-input .q-field__control:before {
+    border-color: #405653 !important;
+}
+
+.panel-input .q-field__control:hover:before {
+    border-color: #78a99d !important;
+}
+
+.panel-input .q-field__control:after {
+    border-color: #78a99d !important;
+}
+
+/* Password field */
+.password-row {
+    align-items: flex-end;
+    gap: 5px;
+    flex-wrap: nowrap;
+}
+
+.password-field {
+    flex: 1;
+    min-width: 0;
+}
+
+.eye-button {
+    color: #a6b9b5;
+    margin-bottom: 3px;
+}
+
+/* Action buttons */
+.panel-actions {
+    justify-content: flex-end;
+    align-items: center;
+    gap: 10px;
+    margin-top: 8px;
+}
+
+.cancel-button {
+    background: #293b38 !important;
+    color: #d5e3df !important;
+    border-radius: 7px;
+    padding: 8px 20px;
+}
+
+.save-button {
+    background: #729b8e !important;
+    color: #10201c !important;
+    border-radius: 7px;
+    padding: 8px 24px;
+    font-weight: 600;
+    transition: background 0.2s ease;
+}
+
+.save-button:hover {
+    background: #8bb5a7 !important;
+}
+
+/* Responsive layout */
+@media (max-width: 600px) {
+
+    .cipher-panel {
+        width: 94vw;
+        max-width: 94vw;
+        max-height: calc(100dvh - 20px);
+        overflow-y: auto;
+        padding: 20px;
+        border-radius: 12px;
+    }
+
+    .panel-title {
+        font-size: 19px;
+    }
+
+    .panel-form {
+        gap: 14px;
+    }
+
+    .panel-actions {
+        gap: 8px;
+    }
+
+    .cancel-button,
+    .save-button {
+        flex: 1;
+        padding: 8px 12px;
+    }
+}
+
+@media (max-width: 360px) {
+
+    .cipher-panel {
+        padding: 15px;
+    }
+
+    .panel-title {
+        font-size: 17px;
+    }
+}
