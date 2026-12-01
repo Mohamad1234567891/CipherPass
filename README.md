@@ -7,6 +7,9 @@ user interface is a web GUI built with [NiceGUI](https://nicegui.io).
 ## Features
 
 - Master passphrase protects the whole vault (Argon2id + AES-256-GCM)
+- Multiple vaults (e.g. Personal, Work, Family), each its own encrypted file with
+  its own passphrase. Create them from the unlock screen or from the vault
+  switcher at the top of the sidebar
 - Categories in a sidebar, with password counts, rename and delete
 - Add, view, edit and delete passwords (title, username, password)
 - Search titles and usernames across **all** categories (passwords are never searched)
@@ -27,22 +30,27 @@ python -m venv .venv
 ```
 
 The app opens in your browser at <http://127.0.0.1:8080>. On first start you
-create the vault by choosing a master passphrase (at least 10 characters).
+create your first vault by choosing a name and a master passphrase (at least
+10 characters). Later you pick the vault to unlock from a list, or create
+another one.
 **There is no way to recover the passwords if the passphrase is forgotten.**
 
-The vault file is stored per user:
+Each vault is one file, `<vault name>.cpv`, in a per-user folder:
 
-| OS      | Location                                         |
-|---------|--------------------------------------------------|
-| Linux   | `~/.local/share/CipherPass/vault.cpv`            |
-| macOS   | `~/Library/Application Support/CipherPass/vault.cpv` |
-| Windows | `%APPDATA%\CipherPass\vault.cpv`                 |
+| OS      | Location                                            |
+|---------|-----------------------------------------------------|
+| Linux   | `~/.local/share/CipherPass/vaults/`                 |
+| macOS   | `~/Library/Application Support/CipherPass/vaults/`  |
+| Windows | `%APPDATA%\CipherPass\vaults\`                     |
+
+A vault created by an earlier single-vault version (`CipherPass/vault.cpv`) is
+moved into this folder as "My Vault" the first time the app starts.
 
 ### Configuration (environment variables)
 
 | Variable                     | Default | Meaning                                  |
 |------------------------------|---------|------------------------------------------|
-| `CIPHERPASS_VAULT`           | see above | Path of the vault file                 |
+| `CIPHERPASS_VAULT_DIR`       | see above | Folder holding the vault files       |
 | `CIPHERPASS_PORT`            | `8080`  | Port of the local web server             |
 | `CIPHERPASS_AUTO_LOCK`       | `300`   | Seconds of inactivity before locking     |
 | `CIPHERPASS_CLIPBOARD_CLEAR` | `30`    | Seconds before a copied password is cleared (0 = never) |
@@ -56,7 +64,8 @@ src/
 ├── app.py                   Page controller: connects the GUI to the vault
 ├── Core/                    Application logic (no UI code)
 │   ├── config.py            Settings and vault location
-│   ├── vault.py             Unlock / save / lock lifecycle, shared sessions
+│   ├── vault.py             Unlock / save / lock lifecycle, shared sessions,
+│   │                        registry of multiple vaults
 │   ├── passwords.py         Password generator and strength estimate
 │   ├── Encryption/
 │   │   └── cipher.py        Argon2id key derivation, AES-256-GCM file format
@@ -107,6 +116,9 @@ not possible, and `LIKE` wildcards in search text are escaped.
 4. **Local only:** the server listens on `127.0.0.1`, so it can't be reached
    from the network. Every browser tab has to enter the passphrase before it
    gets any data. Failed attempts are slowed down more after each failure.
+   Each vault has its own salt, key and passphrase; unlocking one vault gives
+   no access to another. Vault names are file names, so they are visible on
+   disk, while everything inside a vault is encrypted.
 5. **Minimal exposure:** passwords are sent to the browser only when the user
    reveals or copies them, and are removed from the page when the dialog closes.
 

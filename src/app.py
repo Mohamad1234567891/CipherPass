@@ -11,6 +11,7 @@ import asyncio
 import functools
 import inspect
 import time
+from urllib.parse import quote
 from collections.abc import Callable
 from typing import Any
 
@@ -20,12 +21,14 @@ from nicegui.events import KeyEventArguments
 from Core.config import AUTO_LOCK_SECONDS, CLIPBOARD_CLEAR_SECONDS
 from Core.DataBase import Category, DatabaseError, PasswordEntry, PasswordSummary
 from Core.vault import (
+    InvalidVaultNameError,
     Session,
     Vault,
     VaultCorruptedError,
     VaultError,
     VaultExistsError,
     VaultManager,
+    VaultRegistry,
     WrongPassphraseError,
 )
 from GUI.action_buttons import create_action_buttons
@@ -56,8 +59,10 @@ def user_action(method: Callable) -> Callable:
 
 
 class VaultPage:
-    def __init__(self, manager: VaultManager) -> None:
-        self._manager = manager
+    def __init__(self, registry: VaultRegistry, *, vault: str | None = None, create: bool = False) -> None:
+        """``vault`` preselects a vault on the unlock screen; ``create`` opens the "new vault" form."""
+        self._registry = registry
+        self._manager: VaultManager | None = None  # set once a vault is unlocked
         self._client = ui.context.client
         self._session_id = self._client.id
         self._session = Session(on_change=self._on_external_change, on_lock=self._on_locked)
@@ -72,30 +77,47 @@ class VaultPage:
 
         self._client.on_delete(self._on_client_deleted)
         apply_page_theme()
-        self._unlock_screen = UnlockScreen(create=not manager.exists, on_submit=self._authenticate)
+        self._unlock_screen = UnlockScreen(
+            vault_names=registry.names(),
+            selected=registry.find(vault) or registry.most_recent(),
+            create=create,
+            on_unlock=self._unlock,
+            on_create=self._create_vault,
+        )
 
     # ===================================================================== #
     # Unlocking / locking
     # ===================================================================== #
-    async def _authenticate(self, passphrase: str) -> str | None:
+    async def _unlock(self, name: str, passphrase: str) -> str | None:
         try:
-            if self._manager.exists:
-                vault = await self._manager.unlock(passphrase, self._session_id, self._session)
-            else:
-                vault = await self._manager.create(passphrase, self._session_id, self._session)
+            manager = self._registry.manager(name)
+            vault = await manager.unlock(passphrase, self._session_id, self._session)
         except WrongPassphraseError:
             return "Incorrect passphrase. Please try again."
-        except VaultExistsError:
-            return "A vault was just created in another window. Reload this page to unlock it."
         except VaultCorruptedError as error:
             return f"The vault file could not be opened: {error}"
+        except VaultError as error:  # e.g. the vault file was removed meanwhile
+            return str(error)
         except OSError as error:
             return f"Could not access the vault file: {error.strerror}."
+        return self._open(manager, vault)
 
+    async def _create_vault(self, name: str, passphrase: str) -> str | None:
+        try:
+            manager = self._registry.new_manager(name)
+            vault = await manager.create(passphrase, self._session_id, self._session)
+        except (InvalidVaultNameError, VaultExistsError) as error:
+            return str(error)
+        except OSError as error:
+            return f"Could not create the vault file: {error.strerror}."
+        return self._open(manager, vault)
+
+    def _open(self, manager: VaultManager, vault: Vault) -> None:
+        """Show the vault UI once this tab has been authenticated."""
         if self._deleted:  # the tab was closed while the key was being derived
-            self._manager.release(self._session_id)
+            manager.release(self._session_id)
             return None
-
+        self._manager = manager
         self._vault = vault
         self._last_activity = time.monotonic()
         self._unlock_screen.root.delete()
@@ -104,10 +126,12 @@ class VaultPage:
 
     def _on_locked(self) -> None:
         """Called by the manager when the vault is locked (from any tab)."""
+        name = self._manager.name if self._manager else ""
         self._vault = None
+        self._manager = None
         if not self._deleted:
             with self._client.content:
-                ui.navigate.reload()
+                ui.navigate.to(f"/?vault={quote(name)}")
 
     @user_action
     def _lock(self) -> None:
@@ -115,15 +139,31 @@ class VaultPage:
 
     def _on_client_deleted(self) -> None:
         self._deleted = True
+        self._leave_vault()
+
+    def _leave_vault(self) -> None:
+        """Stop using the vault in this tab (it stays open for other tabs)."""
         self._vault = None
-        self._manager.release(self._session_id)
+        if self._manager is not None:
+            self._manager.release(self._session_id)
+            self._manager = None
 
     def _check_idle(self) -> None:
         if self._vault and time.monotonic() - self._last_activity > AUTO_LOCK_SECONDS:
             # Only this tab is locked; other active tabs keep working.
-            self._vault = None
-            self._manager.release(self._session_id)
-            ui.navigate.reload()
+            name = self._manager.name
+            self._leave_vault()
+            ui.navigate.to(f"/?vault={quote(name)}")
+
+    @user_action
+    def _switch_vault(self, name: str) -> None:
+        self._leave_vault()
+        ui.navigate.to(f"/?vault={quote(name)}")
+
+    @user_action
+    def _new_vault(self) -> None:
+        self._leave_vault()
+        ui.navigate.to("/?create=1")
 
     def _notify(self, message: str, kind: str = "positive") -> None:
         # Use the page root as context: the element that triggered the action
@@ -144,6 +184,10 @@ class VaultPage:
     def _build_vault_ui(self) -> None:
         with self._client.content:
             self._sidebar = Sidebar(
+                vault_name=self._manager.name,
+                list_vaults=self._registry.names,
+                on_switch_vault=self._switch_vault,
+                on_new_vault=self._new_vault,
                 on_select=self._select_category,
                 on_add_category=self._open_add_category,
                 on_rename_category=self._open_rename_category,
@@ -292,7 +336,8 @@ class VaultPage:
         except OSError as error:
             self._notify(f"Could not save the vault: {error.strerror}", "negative")
         self._refresh()
-        self._manager.notify_change(self._session_id)
+        if self._manager is not None:
+            self._manager.notify_change(self._session_id)
 
     # ===================================================================== #
     # Categories

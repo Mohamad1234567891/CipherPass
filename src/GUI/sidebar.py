@@ -17,6 +17,10 @@ class Sidebar:
     def __init__(
         self,
         *,
+        vault_name: str,
+        list_vaults: Callable[[], list[str]],
+        on_switch_vault: Callable[[str], object],
+        on_new_vault: Callable[[], object],
         on_select: Callable[[int | None], object],
         on_add_category: Callable[[], object],
         on_rename_category: Callable[[Category], object],
@@ -28,6 +32,10 @@ class Sidebar:
         self._on_add_category = on_add_category
         self._on_rename = on_rename_category
         self._on_delete = on_delete_category
+        self._vault_name = vault_name
+        self._list_vaults = list_vaults
+        self._on_switch_vault = on_switch_vault
+        self._on_new_vault = on_new_vault
 
         self._categories: list[Category] = []
         self._total = 0
@@ -36,12 +44,22 @@ class Sidebar:
         # value=None: open on wide screens, overlay drawer on small ones.
         with ui.left_drawer(value=None).props("width=272 breakpoint=1023").classes("cp-sidebar p-0") as self.drawer:
             with ui.column().classes("cp-sidebar-inner no-wrap"):
-                with ui.row().classes("items-center gap-3 px-5 pt-6 pb-5 no-wrap"):
+                # Brand + vault switcher
+                with ui.element("div").classes("cp-vault-switcher").props(
+                    'tabindex=0 role=button aria-label="Switch vault"'
+                ):
                     with ui.element("div").classes("cp-brand-logo"):
                         ui.icon("shield", size="22px")
-                    with ui.column().classes("gap-0"):
+                    with ui.column().classes("gap-0 flex-1 min-w-0"):
                         ui.label("CipherPass").classes("text-[17px] font-bold tracking-tight text-white")
-                        ui.label("Password Manager").classes("text-xs text-[#7d8494]")
+                        ui.label(vault_name).classes("text-xs text-[#a78bfa] truncate w-full font-medium")
+                    ui.icon("unfold_more", size="20px").classes("text-[#7d8494]")
+                    with ui.menu().props("anchor='bottom left' self='top left' auto-close").classes(
+                        "cp-vault-menu"
+                    ) as menu:
+                        self._render_vault_menu()
+                    # Re-read the vault list each time, another tab may have created one.
+                    menu.on("before-show", lambda: self._render_vault_menu.refresh())
 
                 with ui.scroll_area().classes("flex-1 w-full"):
                     self._render_nav()
@@ -62,6 +80,22 @@ class Sidebar:
         self._render_nav.refresh()
 
     # ----- rendering ------------------------------------------------------- #
+    @ui.refreshable_method
+    def _render_vault_menu(self) -> None:
+        ui.label("Vaults").classes("cp-section-label px-4 pt-3 pb-1")
+        for name in self._list_vaults():
+            current = name.casefold() == self._vault_name.casefold()
+            with ui.menu_item(on_click=None if current else lambda n=name: self._on_switch_vault(n)).classes(
+                "min-h-0 py-2 text-[#e8eaf0]"
+            ):
+                with ui.row().classes("items-center gap-3 no-wrap w-full"):
+                    ui.icon("inventory_2", size="18px").classes("text-[#7d8494]")
+                    ui.label(name).classes("text-sm flex-1 truncate")
+                    if current:
+                        ui.icon("check", size="18px").classes("text-[#8b5cf6]")
+        ui.separator().classes("my-1 bg-[#2f3644]")
+        self._menu_item("add", "Create new vault", self._on_new_vault)
+
     @ui.refreshable_method
     def _render_nav(self) -> None:
         with ui.column().classes("w-full gap-1 px-3"):
