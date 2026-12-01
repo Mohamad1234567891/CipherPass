@@ -1,0 +1,600 @@
+/* =====================================================================
+   CipherPass theme
+   One dark palette with a single violet accent, shared by every component.
+   ===================================================================== */
+
+:root {
+    --cp-bg: #0c0e13;
+    --cp-surface: #13161d;
+    --cp-surface-2: #191d26;
+    --cp-surface-3: #20252f;
+    --cp-border: #232833;
+    --cp-border-strong: #2f3644;
+    --cp-text: #e8eaf0;
+    --cp-text-2: #b4bac6;
+    --cp-muted: #7d8494;
+    --cp-accent: #8b5cf6;
+    --cp-accent-hover: #9d74f8;
+    --cp-accent-soft: rgba(139, 92, 246, 0.14);
+    --cp-danger: #f43f5e;
+    --cp-radius: 12px;
+    --cp-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.6);
+    --cp-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+html, body {
+    background: var(--cp-bg) !important;
+    color: var(--cp-text);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+
+.nicegui-content {
+    padding: 0;
+}
+
+::selection {
+    background: var(--cp-accent-soft);
+}
+
+/* Thin, unobtrusive scrollbars */
+* {
+    scrollbar-width: thin;
+    scrollbar-color: var(--cp-border-strong) transparent;
+}
+
+/* ----------------------------------------------------------------------
+   Sidebar
+   ---------------------------------------------------------------------- */
+.cp-sidebar {
+    background: var(--cp-surface) !important;
+    border-right: 1px solid var(--cp-border);
+}
+
+.cp-sidebar-inner {
+    height: 100%;
+    width: 100%;
+    gap: 0;
+}
+
+.cp-brand-logo {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    background: linear-gradient(135deg, #8b5cf6, #6366f1);
+    box-shadow: 0 6px 18px -6px rgba(139, 92, 246, 0.7);
+}
+
+.cp-section-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--cp-muted);
+}
+
+.cp-nav-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 40px;
+    padding: 0 6px 0 12px;
+    border-radius: 9px;
+    color: var(--cp-text-2);
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s var(--cp-ease), color 0.15s var(--cp-ease);
+}
+
+.cp-nav-item:hover {
+    background: var(--cp-surface-2);
+    color: var(--cp-text);
+}
+
+.cp-nav-item.active {
+    background: var(--cp-accent-soft);
+    color: #ddd0ff;
+}
+
+.cp-nav-item .cp-nav-icon {
+    font-size: 19px;
+    color: var(--cp-muted);
+}
+
+.cp-nav-item.active .cp-nav-icon {
+    color: var(--cp-accent);
+}
+
+.cp-nav-label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.cp-nav-count {
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: var(--cp-muted);
+    padding: 0 6px;
+}
+
+.cp-nav-more {
+    color: var(--cp-muted) !important;
+    opacity: 0;
+    transition: opacity 0.15s;
+}
+
+.cp-nav-item:hover .cp-nav-more,
+.cp-nav-more[aria-expanded="true"] {
+    opacity: 1;
+}
+
+@media (hover: none) {
+    .cp-nav-more { opacity: 1; }
+}
+
+/* ----------------------------------------------------------------------
+   Buttons
+   ---------------------------------------------------------------------- */
+.cp-btn {
+    border-radius: 10px !important;
+    font-weight: 600;
+    letter-spacing: 0;
+    min-height: 40px;
+    padding: 0 16px !important;
+    transition: background 0.15s var(--cp-ease), transform 0.1s, box-shadow 0.15s;
+}
+
+.cp-btn:active {
+    transform: translateY(1px);
+}
+
+.cp-btn-primary {
+    background: var(--cp-accent) !important;
+    color: #fff !important;
+    box-shadow: 0 6px 18px -8px rgba(139, 92, 246, 0.8);
+}
+
+.cp-btn-primary:hover {
+    background: var(--cp-accent-hover) !important;
+}
+
+.cp-btn-secondary {
+    background: var(--cp-surface-2) !important;
+    color: var(--cp-text) !important;
+    border: 1px solid var(--cp-border-strong);
+}
+
+.cp-btn-secondary:hover {
+    background: var(--cp-surface-3) !important;
+}
+
+.cp-btn-ghost {
+    color: var(--cp-text-2) !important;
+}
+
+.cp-btn-ghost:hover {
+    color: var(--cp-text) !important;
+}
+
+.cp-btn-danger {
+    background: rgba(244, 63, 94, 0.12) !important;
+    color: #fb7185 !important;
+    border: 1px solid rgba(244, 63, 94, 0.25);
+}
+
+.cp-btn-danger:hover {
+    background: rgba(244, 63, 94, 0.2) !important;
+}
+
+.cp-btn-danger-solid {
+    background: var(--cp-danger) !important;
+    color: #fff !important;
+}
+
+.cp-icon-btn {
+    color: var(--cp-muted) !important;
+    transition: color 0.15s, background 0.15s;
+}
+
+.cp-icon-btn:hover {
+    color: var(--cp-text) !important;
+}
+
+/* Hide button labels on small screens, keep the icon */
+@media (max-width: 599px) {
+    .cp-btn .cp-btn-label { display: none; }
+    .cp-btn { padding: 0 11px !important; }
+}
+
+/* ----------------------------------------------------------------------
+   Inputs (Quasar overrides)
+   ---------------------------------------------------------------------- */
+.cp-input .q-field__control {
+    background: var(--cp-surface-2) !important;
+    border-radius: 10px !important;
+}
+
+.cp-input.q-field--outlined .q-field__control:before {
+    border-color: var(--cp-border-strong) !important;
+}
+
+.cp-input.q-field--outlined:hover .q-field__control:before {
+    border-color: #444c5e !important;
+}
+
+.cp-input .q-field__native,
+.cp-input .q-field__input {
+    color: var(--cp-text) !important;
+}
+
+.cp-input .q-field__label,
+.cp-input .q-field__prepend .q-icon,
+.cp-input .q-field__append .q-icon {
+    color: var(--cp-muted);
+}
+
+.cp-input.q-field--focused .q-field__prepend .q-icon {
+    color: var(--cp-accent);
+}
+
+.cp-input .q-field__bottom {
+    padding-top: 4px;
+}
+
+.cp-search .q-field__control {
+    height: 46px;
+    background: var(--cp-surface) !important;
+}
+
+.cp-kbd {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    color: var(--cp-muted);
+    border: 1px solid var(--cp-border-strong);
+    border-bottom-width: 2px;
+    border-radius: 5px;
+    padding: 1px 6px;
+}
+
+/* ----------------------------------------------------------------------
+   Page header
+   ---------------------------------------------------------------------- */
+.cp-page-title {
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--cp-text);
+    line-height: 1.2;
+}
+
+.cp-page-subtitle {
+    font-size: 13px;
+    color: var(--cp-muted);
+}
+
+/* ----------------------------------------------------------------------
+   Password cards
+   ---------------------------------------------------------------------- */
+.cp-grid {
+    display: grid;
+    width: 100%;
+    gap: 12px;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+}
+
+.cp-card {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 10px 14px 14px;
+    background: var(--cp-surface);
+    border: 1px solid var(--cp-border);
+    border-radius: var(--cp-radius);
+    cursor: pointer;
+    outline: none;
+    transition: border-color 0.18s var(--cp-ease), background 0.18s var(--cp-ease),
+                transform 0.18s var(--cp-ease), box-shadow 0.18s var(--cp-ease);
+}
+
+.cp-card:hover,
+.cp-card:focus-visible {
+    border-color: var(--cp-border-strong);
+    background: var(--cp-surface-2);
+    transform: translateY(-2px);
+    box-shadow: var(--cp-shadow);
+}
+
+.cp-card:focus-visible {
+    border-color: var(--cp-accent);
+}
+
+.cp-card-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.cp-card-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--cp-text);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.cp-card-username {
+    font-size: 13px;
+    color: var(--cp-muted);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.cp-card-actions {
+    display: flex;
+    gap: 2px;
+    opacity: 0;
+    transition: opacity 0.15s;
+}
+
+.cp-card:hover .cp-card-actions,
+.cp-card:focus-within .cp-card-actions {
+    opacity: 1;
+}
+
+@media (hover: none) {
+    .cp-card-actions { opacity: 1; }
+}
+
+@keyframes cp-fade-in {
+    from { opacity: 0; transform: translateY(4px); }
+    to   { opacity: 1; transform: none; }
+}
+
+/* Category-coloured elements use --cp-tint, set inline per category */
+.cp-avatar {
+    width: 42px;
+    height: 42px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    border-radius: 11px;
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--cp-tint);
+    background: color-mix(in srgb, var(--cp-tint) 15%, transparent);
+    border: 1px solid color-mix(in srgb, var(--cp-tint) 28%, transparent);
+}
+
+.cp-avatar-lg {
+    width: 52px;
+    height: 52px;
+    font-size: 21px;
+    border-radius: 14px;
+}
+
+.cp-badge {
+    align-self: flex-start;
+    margin-top: 3px;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    padding: 4px 8px;
+    border-radius: 999px;
+    color: var(--cp-tint);
+    background: color-mix(in srgb, var(--cp-tint) 13%, transparent);
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* ----------------------------------------------------------------------
+   Empty states
+   ---------------------------------------------------------------------- */
+.cp-empty {
+    width: 100%;
+    padding: 64px 24px;
+    border: 1px dashed var(--cp-border-strong);
+    border-radius: 16px;
+    text-align: center;
+    align-items: center;
+    animation: cp-fade-in 0.25s var(--cp-ease) both;
+}
+
+.cp-empty-icon {
+    width: 64px;
+    height: 64px;
+    border-radius: 18px;
+    display: grid;
+    place-items: center;
+    background: var(--cp-accent-soft);
+    color: var(--cp-accent);
+}
+
+/* ----------------------------------------------------------------------
+   Dialogs
+   ---------------------------------------------------------------------- */
+.q-dialog__backdrop {
+    background: rgba(5, 6, 10, 0.72) !important;
+    backdrop-filter: blur(4px);
+}
+
+.cp-dialog {
+    width: 460px;
+    max-width: calc(100vw - 32px);
+    padding: 24px !important;
+    gap: 0 !important;
+    background: var(--cp-surface) !important;
+    border: 1px solid var(--cp-border-strong);
+    border-radius: 16px !important;
+    box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.8) !important;
+    color: var(--cp-text);
+}
+
+.cp-dialog-sm {
+    width: 400px;
+}
+
+.cp-dialog-title {
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
+.cp-dialog-subtitle {
+    font-size: 13px;
+    color: var(--cp-muted);
+}
+
+.cp-dialog-actions {
+    width: 100%;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+@media (max-width: 599px) {
+    .cp-dialog { padding: 18px !important; }
+    .cp-dialog-actions > .q-btn { flex: 1; }
+}
+
+/* Read-only field in the details dialog */
+.cp-field {
+    width: 100%;
+    background: var(--cp-surface-2);
+    border: 1px solid var(--cp-border);
+    border-radius: 10px;
+    padding: 8px 6px 8px 14px;
+}
+
+.cp-field-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--cp-muted);
+}
+
+.cp-field-value {
+    font-size: 15px;
+    color: var(--cp-text);
+    word-break: break-all;
+}
+
+.cp-secret {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    letter-spacing: 0.04em;
+}
+
+.cp-meta {
+    font-size: 12px;
+    color: var(--cp-muted);
+}
+
+/* Password strength meter */
+.cp-strength {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    margin-top: -4px;
+}
+
+.cp-strength-track {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+}
+
+.cp-strength-seg {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--cp-border-strong);
+    transition: background 0.2s;
+}
+
+.cp-strength-label {
+    font-size: 12px;
+    min-width: 72px;
+    text-align: right;
+    color: var(--cp-muted);
+}
+
+/* ----------------------------------------------------------------------
+   Unlock screen
+   ---------------------------------------------------------------------- */
+.cp-unlock-bg {
+    min-height: 100vh;
+    width: 100%;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background:
+        radial-gradient(900px 500px at 15% -10%, rgba(139, 92, 246, 0.18), transparent 60%),
+        radial-gradient(700px 500px at 110% 110%, rgba(99, 102, 241, 0.14), transparent 60%),
+        var(--cp-bg);
+}
+
+.cp-unlock-card {
+    width: 420px;
+    max-width: 100%;
+    padding: 36px 32px 28px;
+    background: rgba(19, 22, 29, 0.85);
+    border: 1px solid var(--cp-border-strong);
+    border-radius: 20px;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.9);
+    animation: cp-fade-in 0.35s var(--cp-ease) both;
+}
+
+.cp-unlock-logo {
+    width: 60px;
+    height: 60px;
+    border-radius: 18px;
+}
+
+.cp-error {
+    width: 100%;
+    font-size: 13px;
+    color: #fb7185;
+    background: rgba(244, 63, 94, 0.1);
+    border: 1px solid rgba(244, 63, 94, 0.25);
+    border-radius: 10px;
+    padding: 10px 12px;
+}
+
+.cp-notice {
+    width: 100%;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--cp-text-2);
+    background: var(--cp-surface-2);
+    border: 1px solid var(--cp-border);
+    border-radius: 10px;
+    padding: 10px 12px;
+}
+
+/* Notifications (background comes from the "toast" brand colour) */
+.q-notifications .q-notification {
+    border: 1px solid var(--cp-border-strong);
+    border-radius: 10px;
+    box-shadow: var(--cp-shadow);
+    font-size: 13.5px;
+    font-weight: 500;
+    min-height: 44px;
+}

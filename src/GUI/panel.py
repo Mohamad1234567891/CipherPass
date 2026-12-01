@@ -1,245 +1,179 @@
+"""Dialog used to add/edit a password and to add/rename a category."""
 
-from pathlib import Path
-from inspect import isawaitable
-from typing import Callable, Optional
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
 
 from nicegui import ui
 
+from Core.DataBase import (
+    MAX_CATEGORY_LENGTH,
+    MAX_PASSWORD_LENGTH,
+    MAX_TITLE_LENGTH,
+    MAX_USERNAME_LENGTH,
+    Category,
+    PasswordEntry,
+)
+from Core.passwords import generate_password
+
+from .theme import StrengthMeter, button, icon_button, text_input
+
+# (entry_id or None, category_id, title, username, password)
+SavePassword = Callable[[int | None, int, str, str, str], Awaitable[object]]
+# (category_id or None, name)
+SaveCategory = Callable[[int | None, str], Awaitable[object]]
+
 
 class Panel:
+    def __init__(self, *, on_save_password: SavePassword, on_save_category: SaveCategory) -> None:
+        self._on_save_password = on_save_password
+        self._on_save_category = on_save_category
+        self._mode = "password"
+        self._entry_id: int | None = None
+        self._category_id: int | None = None
+        self._revealed = False
 
-    def __init__(
-        self,
-        on_save_password: Optional[Callable] = None,
-        on_save_category: Optional[Callable] = None
-    ):
+        with ui.dialog() as self.dialog, ui.card().classes("cp-dialog"):
+            with ui.row().classes("w-full items-start no-wrap mb-5"):
+                with ui.column().classes("gap-1 flex-1 min-w-0"):
+                    self._heading = ui.label().classes("cp-dialog-title")
+                    self._subheading = ui.label().classes("cp-dialog-subtitle")
+                icon_button("close", "Close", self.dialog.close)
 
-        self.on_save_password = on_save_password
-        self.on_save_category = on_save_category
-
-        self.password_visible = False
-
-        # Load CSS
-        css_path = Path(__file__).with_name("panel.css")
-
-        if css_path.exists():
-            ui.add_head_html(
-                f"<style>{css_path.read_text(encoding='utf-8')}</style>"
-            )
-
-        # Create dialog
-        self.dialog = ui.dialog()
-
-        with self.dialog:
-            with ui.card().classes("cipher-panel"):
-
-                # Panel header
-                with ui.row().classes("panel-header"):
-                    self.heading = ui.label("Add Password").classes(
-                        "panel-title"
-                    )
-
-                    ui.space()
-
-                    ui.button(
-                        icon="close",
-                        on_click=self.close_panel
-                    ).props("flat round dense").classes("close-button")
-
-                # Password form
-                self.password_section = ui.column().classes(
-                    "panel-form w-full"
+            # ----- password form ------------------------------------------ #
+            with ui.column().classes("w-full gap-3") as self._password_form:
+                self._title = text_input("Title", placeholder="e.g. Online banking").props(
+                    f"maxlength={MAX_TITLE_LENGTH} autofocus"
                 )
+                self._username = text_input("Username or email").props(f"maxlength={MAX_USERNAME_LENGTH}")
+                self._password = text_input("Password", password=True).props(
+                    f"maxlength={MAX_PASSWORD_LENGTH} autocomplete=new-password"
+                ).classes("cp-secret")
+                with self._password.add_slot("append"):
+                    self._reveal_btn = icon_button("visibility", "Show password", self._toggle_reveal)
+                    icon_button("auto_awesome", "Generate a strong password", self._generate)
+                self._strength = StrengthMeter()
+                self._password.on_value_change(lambda e: self._strength.update(e.value or ""))
+                self._category = ui.select({}, label="Category").props(
+                    "outlined options-dense behavior=menu"
+                ).classes("cp-input w-full")
 
-                with self.password_section:
-                    self.title_input = ui.input(
-                        "Title",
-                        placeholder="e.g. Instagram"
-                    ).props("autocomplete=off").classes("panel-input w-full")
+            # ----- category form ------------------------------------------ #
+            with ui.column().classes("w-full gap-3") as self._category_form:
+                self._category_name = text_input(
+                    "Category name", placeholder="e.g. Banking, Work, Restaurants"
+                ).props(f"maxlength={MAX_CATEGORY_LENGTH} autofocus")
 
-                    self.username_input = ui.input(
-                        "Username",
-                    ).props("autocomplete=off").classes("panel-input w-full")
+            self._error = ui.label().classes("cp-error mt-4")
+            self._error.set_visibility(False)
 
-                    with ui.row().classes("password-row w-full"):
-                        self.password_input = ui.input(
-                            "Password",
-                            placeholder="Enter password"
-                      ).props("type=password autocomplete=new-password").classes(
-                       "panel-input password-field"
-                    )
+            with ui.row().classes("cp-dialog-actions"):
+                button("Cancel", on_click=self.dialog.close, variant="ghost")
+                self._save_btn = button("Save", icon="check", on_click=self._submit, variant="primary")
 
-                        self.eye_button = ui.button(
-                            icon="visibility",
-                            on_click=self.toggle_password
-                        ).props("flat round").classes("eye-button")
+        for field in (self._title, self._username, self._password, self._category_name):
+            field.on("keydown.enter", self._submit)
+        # Never keep a secret in the hidden form once the dialog is closed.
+        self.dialog.on_value_change(lambda e: None if e.value else self._password.set_value(""))
 
-                    with ui.row().classes("panel-actions w-full"):
-                        ui.button(
-                            "Close",
-                            on_click=self.close_panel
-                        ).classes("cancel-button")
-
-                        ui.button(
-                            "Save",
-                            on_click=self.save_password
-                        ).classes("save-button")
-
-                # Category form
-                self.category_section = ui.column().classes(
-                    "panel-form w-full"
-                )
-
-                with self.category_section:
-                    self.category_input = ui.input(
-                        "Category Name",
-                        placeholder="e.g. Banking, Emails, Gaming"
-                    ).classes("panel-input w-full")
-
-                    with ui.row().classes("panel-actions w-full"):
-                        ui.button(
-                            "Close",
-                            on_click=self.close_panel
-                        ).classes("cancel-button")
-
-                        ui.button(
-                            "Save",
-                            on_click=self.save_category
-                        ).classes("save-button")
-
-        # Start with password mode
-        self.set_panel_type("password")
-
-    def open_panel(self, panel_type="password"):
-
-        self.set_panel_type(panel_type)
+    # ----- opening --------------------------------------------------------- #
+    def open_add_password(self, categories: list[Category], category_id: int | None) -> None:
+        self._set_mode("password", "Add password", "Store a new login in your vault.")
+        self._entry_id = None
+        self._fill_password_form("", "", "", categories, category_id)
         self.dialog.open()
 
-        if panel_type == "password":
-            self.title_input.set_value("")
-            self.username_input.set_value("")
-            self.password_input.set_value("")
+    def open_edit_password(self, entry: PasswordEntry, categories: list[Category]) -> None:
+        self._set_mode("password", "Edit password", f"Update the details of “{entry.title}”.")
+        self._entry_id = entry.id
+        self._fill_password_form(entry.title, entry.username, entry.password, categories, entry.category_id)
+        self.dialog.open()
 
-        elif panel_type == "category":
-            self.category_input.set_value("")
+    def open_add_category(self) -> None:
+        self._set_mode("category", "New category", "Group related passwords together.")
+        self._category_id = None
+        self._category_name.set_value("")
+        self.dialog.open()
 
-    def close_panel(self):
+    def open_rename_category(self, category: Category) -> None:
+        self._set_mode("category", "Rename category", f"Choose a new name for “{category.name}”.")
+        self._category_id = category.id
+        self._category_name.set_value(category.name)
+        self.dialog.open()
+
+    # ----- internals ------------------------------------------------------- #
+    def _set_mode(self, mode: str, heading: str, subheading: str) -> None:
+        self._mode = mode
+        self._heading.set_text(heading)
+        self._subheading.set_text(subheading)
+        self._password_form.set_visibility(mode == "password")
+        self._category_form.set_visibility(mode == "category")
+        self._show_error(None)
+        self._set_busy(False)
+
+    def _fill_password_form(
+        self, title: str, username: str, password: str, categories: list[Category], category_id: int | None
+    ) -> None:
+        self._title.set_value(title)
+        self._username.set_value(username)
+        self._password.set_value(password)
+        self._set_revealed(False)
+        options = {c.id: c.name for c in categories}
+        self._category.set_options(options)
+        if category_id not in options:
+            category_id = next(iter(options), None)
+        self._category.set_value(category_id)
+
+    def _toggle_reveal(self) -> None:
+        self._set_revealed(not self._revealed)
+
+    def _set_revealed(self, revealed: bool) -> None:
+        self._revealed = revealed
+        self._password.props(f"type={'text' if revealed else 'password'}")
+        self._reveal_btn.props(f"icon={'visibility_off' if revealed else 'visibility'}")
+
+    def _generate(self) -> None:
+        self._password.set_value(generate_password())
+        self._set_revealed(True)
+
+    def _show_error(self, message: str | None) -> None:
+        self._error.set_text(message or "")
+        self._error.set_visibility(bool(message))
+
+    def _set_busy(self, busy: bool) -> None:
+        if busy:
+            self._save_btn.props("loading")
+        else:
+            self._save_btn.props(remove="loading")
+
+    async def _submit(self) -> None:
+        if self._mode == "password":
+            title = (self._title.value or "").strip()
+            username = (self._username.value or "").strip()
+            password = self._password.value or ""
+            category_id = self._category.value
+            if not title or not username or not password:
+                self._show_error("Please fill in the title, username and password.")
+                return
+            if category_id is None:
+                self._show_error("Please choose a category.")
+                return
+            action = self._on_save_password(self._entry_id, category_id, title, username, password)
+        else:
+            name = (self._category_name.value or "").strip()
+            if not name:
+                self._show_error("Please enter a category name.")
+                return
+            action = self._on_save_category(self._category_id, name)
+
+        self._show_error(None)
+        self._set_busy(True)
+        try:
+            await action
+        except (ValueError, LookupError) as error:
+            self._show_error(str(error))
+            return
+        finally:
+            self._set_busy(False)
+
         self.dialog.close()
-
-    def set_panel_type(self, panel_type):
-
-        # Reset password visibility whenever the mode changes
-        self.password_visible = False
-        self.password_input.props("type=password")
-        self.eye_button.props("icon=visibility")
-
-        if panel_type == "password":
-            self.heading.set_text("Add Password")
-
-            self.password_section.set_visibility(True)
-            self.category_section.set_visibility(False)
-
-        elif panel_type == "category":
-            self.heading.set_text("Add Category")
-
-            self.password_section.set_visibility(False)
-            self.category_section.set_visibility(True)
-
-        else:
-            raise ValueError(
-                "Panel type must be 'password' or 'category'"
-            )
-
-    def toggle_password(self):
-
-        self.password_visible = not self.password_visible
-
-        if self.password_visible:
-            self.password_input.props("type=text")
-            self.eye_button.props("icon=visibility_off")
-        else:
-            self.password_input.props("type=password")
-            self.eye_button.props("icon=visibility")
-
-    async def save_password(self):
-
-        title = self.title_input.value or ""
-        username = self.username_input.value or ""
-        password = self.password_input.value or ""
-
-
-        if not title.strip() or not username.strip() or not password:
-            ui.notify(
-                "Please fill in all fields.",
-                type="warning"
-            )
-            return
-
-        if self.on_save_password is None:
-            ui.notify(
-                "Password is valid, but the backend callback is not connected yet.",
-                type="info"
-            )
-            return
-
-        data = {
-            "title": title.strip(),
-            "username": username.strip(),
-            "password": password
-        }
-
-        try:
-            result = self.on_save_password(data)
-
-            if isawaitable(result):
-                await result
-
-            ui.notify("Password saved successfully!", type="positive")
-
-            # Clear password form
-            self.title_input.set_value("")
-            self.username_input.set_value("")
-            self.password_input.set_value("")
-
-            self.close_panel()
-
-        except Exception as error:
-            ui.notify(f"Could not save password: {error}", type="negative")
-
-    async def save_category(self):
-
-        category_name = self.category_input.value or ""
-
-        if not category_name.strip():
-            ui.notify(
-                "Please enter a category name.",
-                type="warning"
-            )
-            return
-
-        if self.on_save_category is None:
-            ui.notify(
-                "Category is valid, but the backend callback is not connected yet.",
-                type="info"
-            )
-            return
-
-        data = {
-            "name": category_name.strip()
-        }
-
-        try:
-            result = self.on_save_category(data)
-
-            if isawaitable(result):
-                await result
-
-            ui.notify("Category saved successfully!", type="positive")
-
-            # Clear category form
-            self.category_input.set_value("")
-
-            self.close_panel()
-
-        except Exception as error:
-            ui.notify(f"Could not save category: {error}", type="negative")
