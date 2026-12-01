@@ -19,6 +19,7 @@ import asyncio
 import hmac
 import os
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 from .DataBase import Database, InvalidDatabaseError
@@ -153,13 +154,21 @@ class Vault:
         self._key = None
 
 
+@dataclass(frozen=True, slots=True)
+class Session:
+    """Callbacks through which the manager talks to one browser tab."""
+
+    on_change: Callable[[], object]  # data was modified by another tab
+    on_lock: Callable[[], object]  # the vault was locked
+
+
 class VaultManager:
     """Owns the single unlocked vault shared by all authenticated sessions."""
 
     def __init__(self, path: Path) -> None:
         self.path = path
         self._vault: Vault | None = None
-        self._sessions: dict[str, Callable[[], object]] = {}
+        self._sessions: dict[str, Session] = {}
         self._auth_lock = asyncio.Lock()
         self._failures = 0
 
@@ -167,15 +176,15 @@ class VaultManager:
     def exists(self) -> bool:
         return self.path.is_file()
 
-    async def create(self, passphrase: str, session_id: str, on_change: Callable[[], object]) -> Vault:
+    async def create(self, passphrase: str, session_id: str, session: Session) -> Vault:
         async with self._auth_lock:
             if self.exists:
                 raise VaultExistsError("A vault already exists.")
             self._vault = await Vault.create(self.path, passphrase)
-            self._sessions[session_id] = on_change
+            self._sessions[session_id] = session
             return self._vault
 
-    async def unlock(self, passphrase: str, session_id: str, on_change: Callable[[], object]) -> Vault:
+    async def unlock(self, passphrase: str, session_id: str, session: Session) -> Vault:
         """Authenticate a session. Opens the vault if no other session has."""
         # The lock serialises attempts; together with the growing delay below it
         # makes online guessing through the UI pointless.
@@ -190,18 +199,30 @@ class VaultManager:
                 await asyncio.sleep(min(0.5 * 2 ** (self._failures - 1), 10.0))
                 raise
             self._failures = 0
-            self._sessions[session_id] = on_change
+            self._sessions[session_id] = session
             return self._vault
 
     def release(self, session_id: str) -> None:
         """Forget a session; lock the vault when no session is left."""
         self._sessions.pop(session_id, None)
-        if not self._sessions and self._vault is not None:
-            self._vault.close()
-            self._vault = None
+        if not self._sessions:
+            self._close()
+
+    def lock_all(self) -> None:
+        """Lock the vault for every session."""
+        sessions = list(self._sessions.values())
+        self._sessions.clear()
+        self._close()
+        for session in sessions:
+            session.on_lock()
 
     def notify_change(self, source_session_id: str) -> None:
         """Tell every other session that the data changed so it can refresh."""
-        for session_id, callback in list(self._sessions.items()):
+        for session_id, session in list(self._sessions.items()):
             if session_id != source_session_id:
-                callback()
+                session.on_change()
+
+    def _close(self) -> None:
+        if self._vault is not None:
+            self._vault.close()
+            self._vault = None

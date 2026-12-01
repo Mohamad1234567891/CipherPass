@@ -6,7 +6,6 @@ Run from the project root:
 
 from __future__ import annotations
 
-import asyncio
 import sys
 import tempfile
 import unittest
@@ -30,7 +29,7 @@ from Core.Encryption import (  # noqa: E402
     read_params,
 )
 from Core.passwords import estimate_strength, generate_password  # noqa: E402
-from Core.vault import Vault, VaultManager, WrongPassphraseError  # noqa: E402
+from Core.vault import Session, Vault, VaultManager, WrongPassphraseError  # noqa: E402
 
 # Cheap KDF parameters keep the test suite fast; production defaults are much higher.
 FAST = dict(memory_kib=19 * 1024, iterations=1, lanes=1)
@@ -191,20 +190,34 @@ class VaultTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_manager_sessions(self) -> None:
         manager = VaultManager(self.path)
-        changes: list[str] = []
-        vault = await manager.create("a long passphrase", "tab1", lambda: changes.append("tab1"))
-        same = await manager.unlock("a long passphrase", "tab2", lambda: changes.append("tab2"))
+        events: list[str] = []
+
+        def session(name: str) -> Session:
+            return Session(on_change=lambda: events.append(f"{name}:change"),
+                           on_lock=lambda: events.append(f"{name}:lock"))
+
+        vault = await manager.create("a long passphrase", "tab1", session("tab1"))
+        same = await manager.unlock("a long passphrase", "tab2", session("tab2"))
         self.assertIs(vault, same)
 
         with self.assertRaises(WrongPassphraseError):
-            await manager.unlock("wrong", "tab3", lambda: None)
+            await manager.unlock("wrong", "tab3", session("tab3"))
 
         manager.notify_change("tab1")
-        self.assertEqual(changes, ["tab2"])
+        self.assertEqual(events, ["tab2:change"])
 
         manager.release("tab1")
         self.assertTrue(vault.is_open)
         manager.release("tab2")
+        self.assertFalse(vault.is_open)
+
+    async def test_lock_all(self) -> None:
+        manager = VaultManager(self.path)
+        locked: list[str] = []
+        vault = await manager.create("a long passphrase", "tab1", Session(lambda: None, lambda: locked.append("tab1")))
+        await manager.unlock("a long passphrase", "tab2", Session(lambda: None, lambda: locked.append("tab2")))
+        manager.lock_all()
+        self.assertEqual(sorted(locked), ["tab1", "tab2"])
         self.assertFalse(vault.is_open)
 
 

@@ -38,6 +38,7 @@ VAULT_PATH = default_vault_path()
 # Only listen on the loopback interface: the vault must never be reachable from the network.
 HOST = "127.0.0.1"
 PORT = _int_env("CIPHERPASS_PORT", 8080)
+OPEN_BROWSER = os.environ.get("CIPHERPASS_NO_BROWSER") is None
 
 MIN_PASSPHRASE_LENGTH = 10
 AUTO_LOCK_SECONDS = _int_env("CIPHERPASS_AUTO_LOCK", 5 * 60)

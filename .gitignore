@@ -13,3 +13,8 @@ __pycache__/
 # IDE / Editor Files
 .idea/
 .vscode/
+
+# CipherPass vault files (never commit a vault)
+*.cpv
+*.cpv.tmp
+.nicegui/
