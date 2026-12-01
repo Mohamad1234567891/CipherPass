@@ -1,0 +1,123 @@
+# CipherPass
+
+A local password manager written in Python. Passwords are kept in an SQLite
+database that is encrypted with a master passphrase and stored on disk. The
+user interface is a web GUI built with [NiceGUI](https://nicegui.io).
+
+## Features
+
+- Master passphrase protects the whole vault (Argon2id + AES-256-GCM)
+- Categories in a sidebar, with password counts, rename and delete
+- Add, view, edit and delete passwords (title, username, password)
+- Search titles and usernames across **all** categories (passwords are never searched)
+- One-click copy of usernames and passwords; the clipboard is cleared after 30 seconds
+- Built-in strong password generator and strength meter
+- Change the master passphrase at any time
+- Auto-lock after 5 minutes of inactivity, and a manual "Lock vault" button
+- Responsive layout for desktop and mobile screens
+
+## Getting started
+
+Requires Python 3.11 or newer.
+
+```bash
+python -m venv .venv
+.venv/bin/pip install -r requirements.txt      # Windows: .venv\Scripts\pip ...
+.venv/bin/python src/main.py                    # Windows: .venv\Scripts\python src\main.py
+```
+
+The app opens in your browser at <http://127.0.0.1:8080>. On first start you
+create the vault by choosing a master passphrase (at least 10 characters).
+**There is no way to recover the passwords if the passphrase is forgotten.**
+
+The vault file is stored per user:
+
+| OS      | Location                                         |
+|---------|--------------------------------------------------|
+| Linux   | `~/.local/share/CipherPass/vault.cpv`            |
+| macOS   | `~/Library/Application Support/CipherPass/vault.cpv` |
+| Windows | `%APPDATA%\CipherPass\vault.cpv`                 |
+
+### Configuration (environment variables)
+
+| Variable                     | Default | Meaning                                  |
+|------------------------------|---------|------------------------------------------|
+| `CIPHERPASS_VAULT`           | see above | Path of the vault file                 |
+| `CIPHERPASS_PORT`            | `8080`  | Port of the local web server             |
+| `CIPHERPASS_AUTO_LOCK`       | `300`   | Seconds of inactivity before locking     |
+| `CIPHERPASS_CLIPBOARD_CLEAR` | `30`    | Seconds before a copied password is cleared (0 = never) |
+| `CIPHERPASS_NO_BROWSER`      | unset   | Set to anything to not open a browser    |
+
+## Project structure
+
+```
+src/
+├── main.py                  Entry point (starts the web server)
+├── app.py                   Page controller: connects the GUI to the vault
+├── Core/                    Application logic (no UI code)
+│   ├── config.py            Settings and vault location
+│   ├── vault.py             Unlock / save / lock lifecycle, shared sessions
+│   ├── passwords.py         Password generator and strength estimate
+│   ├── Encryption/
+│   │   └── cipher.py        Argon2id key derivation, AES-256-GCM file format
+│   └── DataBase/
+│       ├── schema.sql       Tables, index and trigger
+│       └── database.py      SQL queries (categories, passwords, search)
+└── GUI/                     NiceGUI components
+    ├── theme.py             Colours, shared widgets
+    ├── styles/cipherpass.css
+    ├── unlock_screen.py     Create / unlock vault screen
+    ├── sidebar.py           Category sidebar
+    ├── action_buttons.py    "Add Category" / "Add Password"
+    ├── password_card.py     Password card
+    ├── panel.py             Add/edit password and category dialog
+    ├── password_details.py  Password details dialog
+    ├── change_passphrase.py Change passphrase dialog
+    └── confirm_dialog.py    Confirmation dialog
+tests/
+└── test_core.py             Unit tests for encryption, database and vault
+```
+
+## Database
+
+The database has two tables (see `src/Core/DataBase/schema.sql`):
+
+- **categories** (`id`, `name` UNIQUE case-insensitive, `created_at`)
+- **passwords** (`id`, `category_id` → categories ON DELETE CASCADE, `title`,
+  `username`, `password`, `created_at`, `updated_at`)
+
+`CHECK` constraints enforce non-empty values and maximum lengths. An index on
+`(category_id, title)` speeds up category listings and a trigger keeps
+`updated_at` current. Every query uses bound parameters, so SQL injection is
+not possible, and `LIKE` wildcards in search text are escaped.
+
+## Security design
+
+1. **Key derivation:** the passphrase is turned into a 256-bit key with
+   **Argon2id** (256 MiB memory, 4 passes, random 16-byte salt). Each guess
+   costs an attacker a lot of time and memory, which makes brute force on
+   GPUs impractical.
+2. **Encryption:** the whole SQLite database is encrypted with **AES-256-GCM**
+   using a fresh random nonce on every save. GCM also authenticates the data:
+   any change to the file, including its header, is detected and rejected.
+3. **No plaintext on disk:** the database is decrypted directly into memory
+   (`sqlite3` `deserialize`) and never written unencrypted. Saves are atomic
+   (write to a temporary file, `fsync`, then rename) and the file is readable
+   only by its owner (`0600`).
+4. **Local only:** the server listens on `127.0.0.1`, so it can't be reached
+   from the network. Every browser tab has to enter the passphrase before it
+   gets any data. Failed attempts are slowed down more after each failure.
+5. **Minimal exposure:** passwords are sent to the browser only when the user
+   reveals or copies them, and are removed from the page when the dialog closes.
+
+Limitations: Python can't reliably wipe secrets from memory, so while the
+vault is unlocked, malware running as your user could read them. The
+clipboard can only be cleared while the CipherPass tab still has focus. Your
+security depends on the strength of your passphrase, so use several random
+words.
+
+## Running the tests
+
+```bash
+.venv/bin/python -m unittest discover -s tests -v
+```
