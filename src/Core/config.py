@@ -1,7 +1,7 @@
 """Application-wide settings.
 
 Every value can be overridden with an environment variable, which is handy for
-testing (e.g. ``CIPHERPASS_VAULT=/tmp/test.cpv``).
+testing (e.g. ``CIPHERPASS_VAULT_DIR=/tmp/test-vaults``).
 """
 
 from __future__ import annotations
@@ -20,20 +20,30 @@ def _int_env(name: str, default: int) -> int:
         return default
 
 
-def default_vault_path() -> Path:
-    """Per-user location of the encrypted vault file."""
-    if override := os.environ.get("CIPHERPASS_VAULT"):
-        return Path(override).expanduser()
+def _data_dir() -> Path:
+    """Per-user application data directory."""
     if os.name == "nt":
         base = Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming")
     elif sys.platform == "darwin":
         base = Path.home() / "Library" / "Application Support"
     else:
         base = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
-    return base / APP_NAME / "vault.cpv"
+    return base / APP_NAME
 
 
-VAULT_PATH = default_vault_path()
+def default_vault_dir() -> Path:
+    """Directory holding the encrypted vault files (one ``.cpv`` file per vault)."""
+    if override := os.environ.get("CIPHERPASS_VAULT_DIR"):
+        return Path(override).expanduser()
+    return _data_dir() / "vaults"
+
+
+VAULT_DIR = default_vault_dir()
+# Single-vault location used by earlier versions; migrated into VAULT_DIR on start
+# (never when a custom directory is configured, so tests can't touch real data).
+LEGACY_VAULT_PATH: Path | None = None if "CIPHERPASS_VAULT_DIR" in os.environ else _data_dir() / "vault.cpv"
+DEFAULT_VAULT_NAME = "My Vault"
+
 
 # Only listen on the loopback interface: the vault must never be reachable from the network.
 HOST = "127.0.0.1"

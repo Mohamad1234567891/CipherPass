@@ -29,7 +29,16 @@ from Core.Encryption import (  # noqa: E402
     read_params,
 )
 from Core.passwords import estimate_strength, generate_password  # noqa: E402
-from Core.vault import Session, Vault, VaultManager, WrongPassphraseError  # noqa: E402
+from Core.vault import (  # noqa: E402
+    InvalidVaultNameError,
+    Session,
+    Vault,
+    VaultExistsError,
+    VaultManager,
+    VaultRegistry,
+    WrongPassphraseError,
+    validate_vault_name,
+)  # noqa: E402
 
 # Cheap KDF parameters keep the test suite fast; production defaults are much higher.
 FAST = dict(memory_kib=19 * 1024, iterations=1, lanes=1)
@@ -219,6 +228,48 @@ class VaultTests(unittest.IsolatedAsyncioTestCase):
         manager.lock_all()
         self.assertEqual(sorted(locked), ["tab1", "tab2"])
         self.assertFalse(vault.is_open)
+
+
+class RegistryTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name) / "vaults"
+        self.registry = VaultRegistry(self.dir)
+        self._patch = patch("Core.vault.KdfParams", lambda: KdfParams(**FAST))
+        self._patch.start()
+
+    async def asyncTearDown(self) -> None:
+        self._patch.stop()
+        self.tmp.cleanup()
+
+    def test_name_validation(self) -> None:
+        self.assertEqual(validate_vault_name("  Work   Stuff "), "Work Stuff")
+        for bad in ("", "   ", "../evil", "a/b", "a\\b", ".hidden", "x" * 41, "CON", "name."):
+            with self.subTest(bad=bad), self.assertRaises(InvalidVaultNameError):
+                validate_vault_name(bad)
+
+    async def test_multiple_vaults_are_independent(self) -> None:
+        self.assertEqual(self.registry.names(), [])
+        personal = await self.registry.new_manager("Personal").create("passphrase one", "t1", Session(print, print))
+        work = await self.registry.new_manager("work").create("passphrase two", "t2", Session(print, print))
+        personal.db.add_category("Home")
+        await personal.save()
+        self.assertEqual(self.registry.names(), ["Personal", "work"])
+        self.assertEqual(work.db.list_categories(), [])
+
+        with self.assertRaises(VaultExistsError):
+            self.registry.new_manager("PERSONAL")
+        self.assertIs(self.registry.manager("personal"), self.registry.manager("Personal"))
+        with self.assertRaises(WrongPassphraseError):
+            await self.registry.manager("work").unlock("passphrase one", "t3", Session(print, print))
+
+    def test_legacy_migration(self) -> None:
+        legacy = Path(self.tmp.name) / "vault.cpv"
+        legacy.write_bytes(b"data")
+        self.registry.migrate_legacy(legacy, "My Vault")
+        self.assertFalse(legacy.exists())
+        self.assertEqual(self.registry.names(), ["My Vault"])
+        self.assertEqual(self.registry.most_recent(), "My Vault")
 
 
 class PasswordToolTests(unittest.TestCase):

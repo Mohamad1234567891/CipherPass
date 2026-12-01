@@ -18,6 +18,7 @@ from __future__ import annotations
 import asyncio
 import hmac
 import os
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -167,6 +168,7 @@ class VaultManager:
 
     def __init__(self, path: Path) -> None:
         self.path = path
+        self.name = path.stem
         self._vault: Vault | None = None
         self._sessions: dict[str, Session] = {}
         self._auth_lock = asyncio.Lock()
@@ -226,3 +228,93 @@ class VaultManager:
         if self._vault is not None:
             self._vault.close()
             self._vault = None
+
+
+class InvalidVaultNameError(VaultError, ValueError):
+    """The vault name cannot be used."""
+
+
+MAX_VAULT_NAME_LENGTH = 40
+VAULT_SUFFIX = ".cpv"
+_NAME_PATTERN = re.compile(r"^[\w][\w .'()-]*$")
+# Names Windows refuses as file names.
+_RESERVED_NAMES = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
+
+
+def validate_vault_name(name: str) -> str:
+    """Return the cleaned name, or raise :class:`InvalidVaultNameError`.
+
+    The name becomes the file name, so path separators and other special
+    characters are rejected.
+    """
+    name = " ".join((name or "").split())
+    if not name:
+        raise InvalidVaultNameError("Please enter a vault name.")
+    if len(name) > MAX_VAULT_NAME_LENGTH:
+        raise InvalidVaultNameError(f"The vault name must be at most {MAX_VAULT_NAME_LENGTH} characters.")
+    if not _NAME_PATTERN.match(name):
+        raise InvalidVaultNameError(
+            "Use letters, numbers, spaces and - _ . ' ( ) only, starting with a letter or number."
+        )
+    if name.endswith(".") or name.split(".")[0].upper() in _RESERVED_NAMES:
+        raise InvalidVaultNameError("This name cannot be used for a vault. Please choose another one.")
+    return name
+
+
+class VaultRegistry:
+    """All vaults in a directory; one :class:`VaultManager` per vault file."""
+
+    def __init__(self, directory: Path) -> None:
+        self.directory = directory
+        self._managers: dict[str, VaultManager] = {}
+
+    def migrate_legacy(self, legacy_path: Path | None, name: str) -> None:
+        """Move a single vault from an older version into the vault directory."""
+        if legacy_path is None or not legacy_path.is_file() or self.names():
+            return
+        self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        os.replace(legacy_path, self._path(validate_vault_name(name)))
+
+    def names(self) -> list[str]:
+        """Existing vaults, alphabetically."""
+        if not self.directory.is_dir():
+            return []
+        files = (p for p in self.directory.iterdir() if p.suffix == VAULT_SUFFIX and p.is_file())
+        return sorted((p.stem for p in files), key=str.casefold)
+
+    def most_recent(self) -> str | None:
+        """The vault that was modified last (a sensible default selection)."""
+        names = self.names()
+        if not names:
+            return None
+        return max(names, key=lambda n: self._path(n).stat().st_mtime)
+
+    def find(self, name: str | None) -> str | None:
+        """Exact stored name of an existing vault, matched case-insensitively."""
+        if not name:
+            return None
+        wanted = name.casefold()
+        return next((n for n in self.names() if n.casefold() == wanted), None)
+
+    def manager(self, name: str) -> VaultManager:
+        """Manager for an existing vault."""
+        stored = self.find(name)
+        if stored is None:
+            raise VaultError(f"The vault “{name}” does not exist.")
+        return self._manager(stored)
+
+    def new_manager(self, name: str) -> VaultManager:
+        """Manager for a vault that does not exist yet (call ``create`` on it)."""
+        name = validate_vault_name(name)
+        if self.find(name) is not None:
+            raise VaultExistsError(f"A vault named “{name}” already exists.")
+        return self._manager(name)
+
+    def _manager(self, name: str) -> VaultManager:
+        key = name.casefold()
+        if key not in self._managers:
+            self._managers[key] = VaultManager(self._path(name))
+        return self._managers[key]
+
+    def _path(self, name: str) -> Path:
+        return self.directory / f"{name}{VAULT_SUFFIX}"
