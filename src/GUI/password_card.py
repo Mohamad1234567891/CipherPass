@@ -1,4 +1,20 @@
-"""Clickable card showing one password entry (title, username and category).
+"""
+This file is part of CipherPass, an open-source password manager that
+keeps your passwords in an encrypted SQL database protected by a master
+passphrase.
+
+Copyright (c) 2026 Muhammed Bekiroğlu and the CipherPass contributors.
+
+Original CipherPass repository: https://github.com/Mohamad1234567891/CipherPass
+
+Muhammed Bekiroğlu (CipherPass team leader and top contributor) YouTube channel:
+    https://www.youtube.com/@ALShajaraComputerScienceInstit
+
+Licensed under the Mozilla Public License 2.0 with Additional Attribution
+Terms — see the LICENSE file.
+-------------------------------------------------------------------------------------------------------------------------------
+
+Clickable card showing one password entry (title, username and category).
 
 The secret itself is never part of the card; it is only fetched from the
 database when the user copies or reveals it.

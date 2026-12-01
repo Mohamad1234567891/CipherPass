@@ -83,6 +83,8 @@ src/
     ├── password_details.py  Password details dialog
     ├── change_passphrase.py Change passphrase dialog
     └── confirm_dialog.py    Confirmation dialog
+requirements.txt             Python dependencies
+LICENSE                      MPL-2.0 + Additional Attribution Terms
 ```
 
 ## Database
@@ -125,3 +127,15 @@ vault is unlocked, malware running as your user could read them. The
 clipboard can only be cleared while the CipherPass tab still has focus. Your
 security depends on the strength of your passphrase, so use several random
 words.
+
+## License
+
+CipherPass is licensed under the **Mozilla Public License 2.0** together with the **Additional Attribution Terms** set out in the [`LICENSE`](LICENSE) file. In short: you may use, modify, and distribute CipherPass — including in commercial products — but changes to CipherPass's own files must be shared under the same license, and any software built on CipherPass must display the following credit:
+
+> **Built on the open-source CipherPass project — Copyright (c) 2026 Muhammed Bekiroğlu and the CipherPass contributors.**
+>
+> **Original CipherPass repository:** [https://github.com/Mohamad1234567891/CipherPass](https://github.com/Mohamad1234567891/CipherPass)
+>
+> **Muhammed Bekiroğlu (CipherPass team leader and top contributor) YouTube channel:** [https://www.youtube.com/@ALShajaraComputerScienceInstit](https://www.youtube.com/@ALShajaraComputerScienceInstit)
+
+See the [`LICENSE`](LICENSE) file for the full terms, including where these credits must appear (every README/documentation file, a credits or about screen in GUIs, and on every run of CLI applications) and how they apply to modified CipherPass files.
