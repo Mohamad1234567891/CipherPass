@@ -83,8 +83,6 @@ src/
     ├── password_details.py  Password details dialog
     ├── change_passphrase.py Change passphrase dialog
     └── confirm_dialog.py    Confirmation dialog
-tests/
-└── test_core.py             Unit tests for encryption, database and vault
 ```
 
 ## Database
@@ -127,9 +125,3 @@ vault is unlocked, malware running as your user could read them. The
 clipboard can only be cleared while the CipherPass tab still has focus. Your
 security depends on the strength of your passphrase, so use several random
 words.
-
-## Running the tests
-
-```bash
-.venv/bin/python -m unittest discover -s tests -v
-```
